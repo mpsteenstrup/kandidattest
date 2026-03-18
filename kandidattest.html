@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <title>Kandidattest - Kvadratisk med Labels</title>
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; background: #ececec; margin: 0; padding: 20px; }
+        .plot-container { background: white; margin: 15px; padding: 10px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; margin-bottom: 5px; }
+        .info { color: #7f8c8d; margin-bottom: 30px; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <h1>Politisk Landkort</h1>
+    <p class="info">Hold musen over punkterne for at se kandidat-nummeret (f.eks. #7).</p>
+
+<img src="billeder/smily.png">
+
+    <div id="plot2d_1" class="plot-container"></div>
+    <div id="plot2d_2" class="plot-container"></div>
+    <div id="plot2d_3" class="plot-container"></div>
+    <div id="plot3d" class="plot-container"></div>
+
+    <script>
+        // --- 1. Data Generering ---
+        const n = 30;
+        const farveListe = ['#3498db', '#2ecc71', '#e74c3c', '#f39c12']; // Pænere farver
+        const emner = ["Boligskat", "Ukraine", "Storebededag"];
+        
+        const Y = Array.from({ length: n }, () => [
+            Math.random() * 3 + 1, 
+            Math.random() * 3 + 1, 
+            Math.random() * 3 + 1
+        ]);
+        const kategorier = Array.from({ length: n }, () => Math.floor(Math.random() * farveListe.length));
+        const mitPunkt = [2, 3, 2];
+
+        // Funktion til at opbygge data-objekter til Plotly, nu med labels
+        function hentTraces(idxX, idxY, is3D = false) {
+            let traces = [];
+            
+            // Kandidater
+            farveListe.forEach((farve, fIdx) => {
+                let xVals = [], yVals = [], zVals = [], textLabels = [];
+                Y.forEach((pkt, i) => {
+                    if (kategorier[i] === fIdx) {
+                        xVals.push(is3D ? pkt[0] : pkt[idxX]);
+                        yVals.push(is3D ? pkt[1] : pkt[idxY]);
+                        if(is3D) zVals.push(pkt[2]);
+                        textLabels.push(`Kandidat #${i+1}`); // Opret labelen her (1-baseret)
+                    }
+                });
+                traces.push({
+                    x: xVals, y: yVals, z: is3D ? zVals : undefined,
+                    mode: 'markers', type: is3D ? 'scatter3d' : 'scatter',
+                    name: 'Parti ' + (fIdx + 1),
+                    text: textLabels, // TILFØJET: Her gemmes labels for hvert punkt
+                    hoverinfo: 'text+x+y', // TILFØJET: Fortæl Plotly hvad der skal vises
+                    marker: { color: farve, size: is3D ? 6 : 12, opacity: 0.7 }
+                });
+            });
+
+            // "Mig" punktet
+            traces.push({
+                x: [is3D ? mitPunkt[0] : mitPunkt[idxX]],
+                y: [is3D ? mitPunkt[1] : mitPunkt[idxY]],
+                z: is3D ? [mitPunkt[2]] : undefined,
+                mode: 'markers', type: is3D ? 'scatter3d' : 'scatter',
+                name: 'Mig',
+                text: ['Dine svar'], // TILFØJET: Label for dig selv
+                hoverinfo: 'text+x+y', // TILFØJET
+                marker: { color: 'magenta', size: is3D ? 12 : 20, line: { color: 'black', width: 2 } }
+            });
+            return traces;
+        }
+
+        // --- 2. Fælles indstillinger for 2D (Kvadratisk) ---
+        const layout2DBase = {
+            width: 500,
+            height: 500,
+            xaxis: { 
+                title: { font: { weight: 'bold' } },
+                range: [1, 4], 
+                dtick: 0.5, // Inddeling for hver 0.5
+                gridcolor: '#eee'
+            },
+            yaxis: { 
+                title: { font: { weight: 'bold' } },
+                range: [1, 4], 
+                dtick: 0.5,
+                scaleanchor: "x", // Gør plottet kvadratisk uanset skærmstørrelse
+                scaleratio: 1,
+                gridcolor: '#eee'
+            },
+            plot_bgcolor: '#fff',
+            margin: { l: 50, r: 50, b: 50, t: 50 },
+            hovermode: 'closest' // Gør det nemmere at vælge et punkt med musen
+        };
+
+        // Tegn 2D
+        Plotly.newPlot('plot2d_1', hentTraces(0, 1), { ...layout2DBase, title: emner[0] + ' vs ' + emner[1] });
+        Plotly.newPlot('plot2d_2', hentTraces(0, 2), { ...layout2DBase, title: emner[0] + ' vs ' + emner[2] });
+        Plotly.newPlot('plot2d_3', hentTraces(1, 2), { ...layout2DBase, title: emner[1] + ' vs ' + emner[2] });
+
+        // --- 3. 3D Plot ---
+        Plotly.newPlot('plot3d', hentTraces(null, null, true), {
+            width: 800,
+            height: 700,
+            title: 'Samlet 3D Overblik',
+            scene: {
+                xaxis: { title: emner[0], range: [1, 4], dtick: 1 },
+                yaxis: { title: emner[1], range: [1, 4], dtick: 1 },
+                zaxis: { title: emner[2], range: [1, 4], dtick: 1 },
+                aspectmode: 'cube' // Gør selve 3D-boksen kvadratisk
+            }
+        });
+    </script>
+</body>
+</html>

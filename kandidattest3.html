@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <title>Kandidattest - Præcis Visualisering</title>
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; background: #ececec; padding: 20px; }
+        .setup-container { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 80%; max-width: 600px; margin-bottom: 20px; text-align: center; }
+        .smiley-scale { position: relative; cursor: pointer; display: inline-block; user-select: none; }
+        .smiley-scale img { width: 100%; max-width: 500px; display: block; }
+        
+        .marker { 
+            position: absolute; 
+            width: 70px; 
+            height: 70px; 
+            border: 4px solid magenta; 
+            border-radius: 50%; 
+            top: 50%; 
+            transform: translate(-50%, -50%); 
+            pointer-events: none; 
+            display: none; 
+            background: rgba(255, 0, 255, 0.15); 
+        }
+        
+        button { background: #3498db; color: white; border: none; padding: 12px 25px; border-radius: 5px; cursor: pointer; font-size: 16px; margin-top: 20px; }
+        button:hover { background: #2980b9; }
+        .plot-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; width: 100%; }
+        .plot-container { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="quiz" class="setup-container">
+        <h1>Hvad mener du?</h1>
+        <p>Klik præcis der på skalaen, hvor din holdning ligger.</p>
+        
+        <div class="question-box">
+            <h2 id="current-subject">Emne: Boligskat</h2>
+            <div class="smiley-scale" id="scale-container" onclick="captureClick(event)">
+                <img src="billeder/smily.png" alt="Smiley skala">
+                <div id="click-marker" class="marker"></div>
+            </div>
+            <br>
+            <button id="btn-next" onclick="nextQuestion()">Næste spørgsmål</button>
+        </div>
+    </div>
+
+    <div id="results" class="hidden" style="width: 100%; text-align: center;">
+        <h1>Dine resultater</h1>
+        <div class="plot-grid">
+            <div id="plot2d_1" class="plot-container"></div>
+            <div id="plot2d_2" class="plot-container"></div>
+            <div id="plot2d_3" class="plot-container"></div>
+        </div>
+        <div id="plot3d" class="plot-container" style="margin-top: 30px; width: 90%; max-width: 900px; height: 700px; display: inline-block;"></div>
+        <br>
+        <button onclick="location.reload()" style="margin: 40px;">Tag testen igen</button>
+    </div>
+
+    <script>
+        let currentStep = 0;
+        let elevSvar = [0, 0, 0]; 
+        const emner = ["Boligskat", "Ukraine", "Storebededag"];
+        const n = 30;
+        const farver = ['#3498db', '#2ecc71', '#e74c3c', '#f39c12'];
+        
+        // --- TILBAGE TIL FLYDENDE DATA ---
+        // Kandidaterne får nu værdier mellem 1.0 og 4.0 (decimaler)
+        const Y = Array.from({ length: n }, () => [
+            Math.random() * 3 + 1, 
+            Math.random() * 3 + 1, 
+            Math.random() * 3 + 1
+        ]);
+        const kategorier = Array.from({ length: n }, () => Math.floor(Math.random() * 4));
+
+        function captureClick(e) {
+            const container = document.getElementById('scale-container');
+            const rect = container.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const bredde = rect.width;
+            
+            // Beregn præcis værdi (1.0 til 4.0)
+            let præcisVærdi = (x / bredde) * 3 + 1;
+            præcisVærdi = Math.max(1, Math.min(4, præcisVærdi));
+            
+            elevSvar[currentStep] = præcisVærdi;
+            
+            // Centrer cirklen præcis hvor der klikkes
+            const marker = document.getElementById('click-marker');
+            marker.style.left = (x / bredde * 100) + "%";
+            marker.style.display = "block";
+        }
+
+        function nextQuestion() {
+            if (elevSvar[currentStep] === 0) {
+                alert("Klik venligst på skalaen først!");
+                return;
+            }
+            currentStep++;
+            document.getElementById('click-marker').style.display = "none";
+            if (currentStep < emner.length) {
+                document.getElementById('current-subject').innerText = "Emne: " + emner[currentStep];
+            } else {
+                showResults();
+            }
+        }
+
+        function showResults() {
+            document.getElementById('quiz').classList.add('hidden');
+            document.getElementById('results').classList.remove('hidden');
+            tegnAllePlots();
+        }
+
+        function hentTraces(idx1, idx2, is3D = false) {
+            let traces = [];
+            farver.forEach((f, fIdx) => {
+                let xV = [], yV = [], zV = [], txt = [];
+                Y.forEach((pkt, i) => {
+                    if (kategorier[i] === fIdx) {
+                        xV.push(is3D ? pkt[0] : pkt[idx1]);
+                        yV.push(is3D ? pkt[1] : pkt[idx2]);
+                        if(is3D) zV.push(pkt[2]);
+                        txt.push(`Kandidat #${i+1}`);
+                    }
+                });
+                traces.push({
+                    x: xV, y: yV, z: is3D ? zV : undefined,
+                    mode: 'markers', type: is3D ? 'scatter3d' : 'scatter',
+                    name: 'Parti ' + (fIdx+1), text: txt,
+                    marker: { color: f, size: is3D ? 6 : 10, opacity: 0.7 }
+                });
+            });
+
+            traces.push({
+                x: [is3D ? elevSvar[0] : elevSvar[idx1]],
+                y: [is3D ? elevSvar[1] : elevSvar[idx2]],
+                z: is3D ? [elevSvar[2]] : undefined,
+                mode: 'markers', type: is3D ? 'scatter3d' : 'scatter',
+                name: 'DIG', text: ['Dine svar'],
+                marker: { color: 'magenta', size: is3D ? 12 : 18, line: {color:'black', width:2} }
+            });
+            return traces;
+        }
+
+        function tegnAllePlots() {
+            const layoutBase = {
+                width: 400, height: 400,
+                xaxis: { range: [1, 4], dtick: 1, gridcolor: '#eee' },
+                yaxis: { range: [1, 4], dtick: 1, scaleanchor: "x", scaleratio: 1, gridcolor: '#eee' },
+                margin: { l: 40, r: 40, b: 40, t: 40 },
+                hovermode: 'closest'
+            };
+
+            Plotly.newPlot('plot2d_1', hentTraces(0, 1), { ...layoutBase, title: emner[0] + ' / ' + emner[1] });
+            Plotly.newPlot('plot2d_2', hentTraces(0, 2), { ...layoutBase, title: emner[0] + ' / ' + emner[2] });
+            Plotly.newPlot('plot2d_3', hentTraces(1, 2), { ...layoutBase, title: emner[1] + ' / ' + emner[2] });
+
+            Plotly.newPlot('plot3d', hentTraces(0,0, true), {
+                title: 'Samlet 3D Visualisering',
+                scene: {
+                    xaxis: { title: emner[0], range: [1, 4] },
+                    yaxis: { title: emner[1], range: [1, 4] },
+                    zaxis: { title: emner[2], range: [1, 4] },
+                    aspectmode: 'cube'
+                }
+            });
+        }
+    </script>
+</body>
+</html>
